@@ -1,12 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { orders, statusLabel, type OrderStatus } from "@/lib/mock-data";
+import { statusLabel, type OrderStatus } from "@/lib/mock-data";
 import { Search, Filter, Phone, MapPin } from "lucide-react";
+
+interface OrderItem{
+  name: string;
+  qty: number;
+  price: number;
+}
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "Orders — Zamato Partner" }, { name: "description", content: "Live orders and full order history for your restaurant." }] }),
@@ -22,12 +28,51 @@ const tabs: { key: "all" | OrderStatus; label: string }[] = [
   { key: "cancelled", label: "Cancelled" },
 ];
 
+function normalizeStatus(status: string): OrderStatus {
+  if (status === "on-the-way" || status === "on_the_way") return "on_the_way";
+  if (status === "pending") return "pending";
+  if (status === "preparing") return "preparing";
+  if (status === "delivered") return "delivered";
+  if (status === "cancelled") return "cancelled";
+  return "pending";
+}
+
 function OrdersPage() {
   const [tab, setTab] = useState<"all" | OrderStatus>("all");
   const [q, setQ] = useState("");
-  const filtered = orders.filter((o) =>
-    (tab === "all" || o.status === tab) &&
-    (q === "" || o.id.toLowerCase().includes(q.toLowerCase()) || o.customer.toLowerCase().includes(q.toLowerCase()))
+  const [orders, setOrders] = useState<any[]>([]);
+
+  useEffect(() => {
+    fetch(`${(import.meta.env.VITE_API_BASE_URL || "https://backend-production-12377.up.railway.app/api").replace(/\/$/, "")}/orders/vendor`)
+      .then((res) => res.json())
+      .then((data) => {
+        setOrders(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => console.error(err));
+  }, []);
+
+  const formattedOrders = orders.map((o: any) => ({
+    id: String(o.id || o.orderNumber || ""),
+    customer: o.restaurantName || o.user?.mobile || "Customer",
+    phone: o.user?.mobile || "N/A",
+    address: o.address || "Address not available",
+    total: o.total || 0,
+    paymentMode: o.paymentMode || "COD",
+    placedAt: o.date || o.createdAt || "",
+    status: normalizeStatus(o.status),
+    items: (o.items || []).map((i: any) => ({
+      name: i.name,
+      qty: i.quantity,
+      price: i.price,
+    })),
+  }));
+
+  const filtered = formattedOrders.filter(
+    (o) =>
+      (tab === "all" || o.status === tab) &&
+      (q === "" ||
+        String(o.id).toLowerCase().includes(q.toLowerCase()) ||
+        String(o.customer).toLowerCase().includes(q.toLowerCase()))
   );
 
   return (
@@ -71,7 +116,7 @@ function OrdersPage() {
               </div>
 
               <ul className="mt-3 space-y-1 text-sm">
-                {o.items.map((it, i) => (
+                {o.items.map((it: OrderItem , i: number) => (
                   <li key={i} className="flex justify-between">
                     <span>{it.qty}× {it.name}</span>
                     <span className="text-muted-foreground">₹{it.qty * it.price}</span>

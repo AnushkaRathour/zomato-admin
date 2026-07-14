@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { customers } from "@/lib/mock-data";
 import { Search, Phone, Mail, MapPin, Download } from "lucide-react";
 
 export const Route = createFileRoute("/customers")({
@@ -16,8 +16,21 @@ export const Route = createFileRoute("/customers")({
 const initials = (n: string) => n.split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase();
 
 function CustomersPage() {
-  const totalSpent = customers.reduce((s, c) => s + c.totalSpent, 0);
-  const totalOrders = customers.reduce((s, c) => s + c.totalOrders, 0);
+  const [customers, setCustomers] = useState<any[]>([]);
+
+  useEffect(() => {
+      fetch(`${(import.meta.env.VITE_API_BASE_URL || "http://backend-production-12377.up.railway.app/api").replace(/\/$/, "")}/vendors/customers`, {
+  headers: {
+    Authorization: `Bearer ${localStorage.getItem("vendorToken")}`,
+  },
+})
+      .then((res) => res.json())
+      .then((data) => setCustomers(Array.isArray(data) ? data : []))
+      .catch((err) => console.error(err));
+  }, []);
+
+  const totalSpent = customers.reduce((s, c) => s + (c.totalSpent || 0), 0);
+  const totalOrders = customers.reduce((s, c) => s + (c.totalOrders || 0), 0);
 
   return (
     <AppShell
@@ -74,7 +87,9 @@ function CustomersPage() {
                       <td className="px-4 py-3"><span className="inline-flex items-center gap-1 text-sm"><MapPin className="h-3 w-3 text-muted-foreground" />{c.city}</span></td>
                       <td className="px-4 py-3 text-right font-semibold">{c.totalOrders}</td>
                       <td className="px-4 py-3 text-right font-display font-bold text-primary">₹{c.totalSpent.toLocaleString()}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(c.lastOrder).toLocaleDateString("en-IN", { dateStyle: "medium" })}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">
+                        {c.lastOrder
+                          ?new Date(c.lastOrder).toLocaleDateString("en-IN", { dateStyle: "medium", }) :"-"}</td>
                       <td className="px-4 py-3">
                         <Badge className={
                           tier === "Gold" ? "bg-warning text-warning-foreground"
